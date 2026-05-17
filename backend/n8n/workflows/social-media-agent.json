@@ -1,0 +1,119 @@
+{
+  "name": "Social Media Content Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "webhook-social-media",
+        "responseMode": "onReceived",
+        "responseData": "={{ $json }}"
+      },
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "topic",
+              "value": "={{ $json[\"body\"]?.topic || $json.topic || $json[\"query\"]?.topic || '' }}"
+            },
+            {
+              "name": "tone",
+              "value": "={{ $json[\"body\"]?.tone || 'professional' }}"
+            },
+            {
+              "name": "platforms",
+              "value": "={{ $json[\"body\"]?.platforms || 'linkedin,instagram' }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Set Prompt",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [500, 300]
+    },
+    {
+      "parameters": {
+        "requestMethod": "POST",
+        "url": "=https://api.openai.com/v1/chat/completions",
+        "jsonParameters": true,
+        "options": {},
+        "bodyParametersJson": "={\n  \"model\": \"gpt-4o-mini\",\n  \"messages\": [\n    {\"role\": \"system\", \"content\": \"You are a social media copywriter. Given a topic, produce two outputs in JSON: {\\\"linkedin\\\": {\\\"post\\\": string, \\\"hashtags\\\": [string]}, \\\"instagram\\\": {\\\"caption\\\": string, \\\"hashtags\\\": [string], \\\"alt_text\\\": string} } Ensure LinkedIn post is professional and ~150-300 words; Instagram caption is shorter (max 125 words) with suggested hashtags. Do not include extra text outside the JSON.\"},\n    {\"role\": \"user\", \"content\": \"Topic: {{ $json.topic }}\nTone: {{ $json.tone }}\nPlatforms: {{ $json.platforms }}\"}\n  ],\n  \"temperature\": 0.8\n}"
+      },
+      "name": "OpenAI Request",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [750, 300]
+    },
+    {
+      "parameters": {
+        "mode": "firstEntryJson",
+        "keepOnlySet": false,
+        "options": {}
+      },
+      "name": "Parse Response",
+      "type": "n8n-nodes-base.jsonToJson",
+      "typeVersion": 1,
+      "position": [1000, 300]
+    },
+    {
+      "parameters": {},
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1250, 300]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Set Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Prompt": {
+      "main": [
+        [
+          {
+            "node": "OpenAI Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Request": {
+      "main": [
+        [
+          {
+            "node": "Parse Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Response": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
